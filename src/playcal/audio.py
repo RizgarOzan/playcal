@@ -2,9 +2,11 @@
 
 Import settings come from the file next to each clip: Unity's `.meta` (AudioImporter: loadType,
 forceToMono) or Godot's `.import` (force/mono; Godot has no load type for WAV). Rules match the
-path relative to the project, first match wins. WAV files are also measured with the stdlib only:
+path relative to the project, first match wins. WAV files are measured with the stdlib only;
+.ogg and .mp3 are decoded with ffmpeg (when it is on PATH) and measured with the same meter:
 integrated loudness (LUFS, ITU-R BS.1770 K-weighting and gating), true peak (4x oversampled, dBTP)
-and clipped samples. A clip shorter than one 400 ms block is measured as one block.
+and clipped samples. A clip shorter than one 400 ms block is measured as one block. Without
+ffmpeg, .ogg and .mp3 clips are left unmeasured, as before.
 """
 from __future__ import annotations
 
@@ -14,7 +16,9 @@ import fnmatch
 import json
 import math
 import re
+import shutil
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -147,10 +151,54 @@ def true_peak(chans: list[list[float]]) -> tuple[float, int]:
 
 
 def measure(path: Path) -> dict:
-    rate, chans = read_wav(path)
+    suffix = path.suffix.lower()
+    if suffix in (".ogg", ".mp3"):
+        rate, chans = decode_ffmpeg(path)
+    else:
+        rate, chans = read_wav(path)
     tp, clipped = true_peak(chans)
     return {"channels": len(chans), "rate": rate, "seconds": round(len(chans[0]) / rate, 3) if chans else 0,
             "lufs": lufs(rate, chans), "true_peak": tp, "clipped": clipped}
+
+
+# ---------- ffmpeg decode (.ogg / .mp3) ----------
+
+def decode_ffmpeg(path: Path) -> tuple[int, list[list[float]]]:
+    """(sample rate, one list of floats in -1..1 per channel) for .ogg/.mp3, via ffmpeg.
+
+    Decodes to 16-bit PCM at the file's native rate and channel count, so the
+    samples reach the same meter as a WAV. Raises FileNotFoundError when
+    ffmpeg (or ffprobe) is not on PATH — callers treat that as "cannot decode
+    here" and leave the clip unmeasured — and ValueError when ffmpeg cannot
+    decode the file.
+    """
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        raise FileNotFoundError("ffmpeg/ffprobe not found on PATH")
+    probe = subprocess.run(
+        [ffprobe, "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=channels,sample_rate", "-of", "default=noprint_wrappers=1:nokey=0", str(path)],
+        capture_output=True, text=True)
+    if probe.returncode != 0 or not probe.stdout.strip():
+        raise ValueError(f"ffprobe could not read the audio stream: {probe.stderr.strip()[:200]}")
+    fields = dict(line.split("=", 1) for line in probe.stdout.strip().splitlines() if "=" in line)
+    try:
+        channels, rate = int(fields["channels"]), int(fields["sample_rate"])
+    except (KeyError, ValueError):
+        raise ValueError(f"ffprobe could not read the audio stream: {probe.stdout.strip()[:200]}") from None
+    proc = subprocess.run(
+        [ffmpeg, "-v", "error", "-nostdin", "-i", str(path), "-map", "0:a:0",
+         "-f", "s16le", "-ac", str(channels), "-ar", str(rate), "-"],
+        capture_output=True)
+    if proc.returncode != 0:
+        raise ValueError(f"ffmpeg could not decode the file: {proc.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    raw = proc.stdout[:len(proc.stdout) - len(proc.stdout) % (2 * channels)]
+    a = array.array("h", raw)
+    if sys.byteorder == "big":
+        a.byteswap()
+    vals = [v / 32768.0 for v in a]
+    return rate, [vals[c::channels] for c in range(channels)]
 
 
 # ---------- import settings ----------
@@ -183,11 +231,13 @@ def check_clip(clip: Path, rel: str, policy: dict) -> tuple[dict, list[dict]]:
                     "message": msg + (f" ({rule['why']})" if rule and rule.get("why") and problem in ("load_type", "mono") else "")})
 
     m = None
-    if clip.suffix.lower() == ".wav":
+    if clip.suffix.lower() in (".wav", ".ogg", ".mp3"):
         try:
             m = row["measure"] = measure(clip)
+        except FileNotFoundError:
+            pass  # no ffmpeg: .ogg/.mp3 stay unmeasured, as before
         except (ValueError, OSError, struct.error) as e:
-            fail("unreadable", f"could not read the WAV: {e}")
+            fail("unreadable", f"could not read the clip: {e}")
     if m and m["clipped"]:
         fail("clipping", f"{m['clipped']} samples at full scale, the clip is clipped")
     if rule:
@@ -222,7 +272,8 @@ def check(project: Path, policy: dict, paths: list[str] | None = None) -> dict:
 
 
 def _add_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("action", choices=["check"], help="check: import settings against the policy, WAV loudness and peaks")
+    p.add_argument("action", choices=["check"], help="check: import settings against the policy, loudness and peaks "
+                   "(WAV measured directly; .ogg/.mp3 decoded with ffmpeg when it is on PATH)")
     p.add_argument("paths", nargs="*", help="clips to check (default: every audio file in the project)")
     p.add_argument("--project-path", default=".", help="Unity or Godot project folder (default .)")
     p.add_argument("--policy", metavar="FILE", help='JSON {"rules": [{"match": "*/UI/*", "load_type": [...], "mono": true, '

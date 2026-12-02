@@ -267,7 +267,7 @@ playcal playtest --engine godot --project-path . --expect "Player/hp=3" --events
 
 ### `playcal audio check` (offline, Unity or Godot)
 
-A streamed UI click starts late and a 3-minute track set to Decompress On Load eats memory. `audio check` reads each clip's import settings (`.meta` in Unity, `.import` in Godot) and checks them against a folder policy, first matching rule wins. WAV files are also measured with the stdlib only: integrated loudness in LUFS (BS.1770), true peak in dBTP and clipped samples. Any problem is exit 1 with the file and the rule. The default policy keeps `*/UI/*` and `*/SFX/*` in memory (UI also mono), streams `*/Music/*` and wants peaks under -1 dBTP; `--policy FILE` replaces it and can add a `"lufs": [lo, hi]` band per rule.
+A streamed UI click starts late and a 3-minute track set to Decompress On Load eats memory. `audio check` reads each clip's import settings (`.meta` in Unity, `.import` in Godot) and checks them against a folder policy, first matching rule wins. WAV files are also measured with the stdlib only, and `.ogg`/`.mp3` with ffmpeg when it is on PATH: integrated loudness in LUFS (BS.1770), true peak in dBTP and clipped samples. Any problem is exit 1 with the file and the rule. The default policy keeps `*/UI/*` and `*/SFX/*` in memory (UI also mono), streams `*/Music/*` and wants peaks under -1 dBTP; `--policy FILE` replaces it and can add a `"lufs": [lo, hi]` band per rule.
 
 ```
 playcal audio check --project-path .
@@ -439,7 +439,7 @@ For the visual gate, `PlaycalShots.Capture("level4-start")` saves a screenshot t
 | `meta` | .meta/GUID damage from files moved outside the Editor | ✅ works (offline, reads files only) |
 | `doctor` | check the setup before a run | ✅ works |
 | `assets` | texture import settings against a folder policy | ✅ works (offline, Unity `.meta` and Godot `.import`) |
-| `audio` | audio import settings against a folder policy, WAV loudness and peaks | ✅ works (offline, Unity `.meta` and Godot `.import`) |
+| `audio` | audio import settings against a folder policy, WAV/.ogg/.mp3 loudness and peaks | ✅ works (offline, Unity `.meta` and Godot `.import`) |
 | Godot | same core, new backend | ✅ `loop settle`, `observe`, `snap`, checked on Godot 4.7.2 |
 | Unreal | same core, through Epic's editor MCP server (127.0.0.1:8000/mcp) | postponed: I don't have an Unreal install to check it against, and I won't ship an adapter I haven't run. A PR from someone who has one is welcome |
 
