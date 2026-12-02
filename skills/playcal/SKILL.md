@@ -32,7 +32,7 @@ check texture import settings (.meta / .import) against a folder policy: type, m
 
 check audio import settings (.meta / .import) against a folder policy, and WAV loudness (LUFS), true peak and clipping, offline.
 
-- `action`: check: import settings against the policy, WAV loudness and peaks
+- `action`: check: import settings against the policy, loudness and peaks (WAV measured directly; .ogg/.mp3 decoded with ffmpeg when it is on PATH)
 - `paths`: clips to check (default: every audio file in the project)
 - `--project-path`: Unity or Godot project folder (default .)
 - `--policy`: JSON {"rules": [{"match": "*/UI/*", "load_type": [...], "mono": true, "max_true_peak": -1, "lufs": [lo, hi]}]}; default: UI and SFX in memory, Music streamed, peaks under -1 dBTP
