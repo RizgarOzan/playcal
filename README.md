@@ -2,6 +2,15 @@
 
 <!-- mcp-name: io.github.RizgarOzan/playcal -->
 
+**In short:** playcal is an open-source Python CLI and MCP server that gives AI agents a reliable loop for building games in Unity (Godot headless too), and checks bot playtests against real player data.
+
+- Install: `pipx install playcal` (Python 3.10+)
+- Settle-aware edit/check loop: `loop`, `query`, `snap`, `observe`, `replay`
+- Gates: perf/memory `baseline`, `visual` screenshot diffs, `tests`
+- `calibrate`: predicts human pass rates from bot runs, with intervals
+- Status: pre-alpha (v0.1.0). License: Apache-2.0
+- Links: [PyPI](https://pypi.org/project/playcal/), [Usage](#usage), [Roadmap](#roadmap), [llms.txt](llms.txt)
+
 [![test](https://github.com/RizgarOzan/playcal/actions/workflows/test.yml/badge.svg)](https://github.com/RizgarOzan/playcal/actions/workflows/test.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/playcal.svg)](https://pypi.org/project/playcal/)
