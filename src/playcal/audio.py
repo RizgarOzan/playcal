@@ -164,10 +164,9 @@ def measure(path: Path) -> dict:
 # ---------- ffmpeg decode (.ogg / .mp3) ----------
 
 def decode_ffmpeg(path: Path) -> tuple[int, list[list[float]]]:
-    """(sample rate, one list of floats in -1..1 per channel) for .ogg/.mp3, via ffmpeg.
+    """(sample rate, one list of floats per channel) for .ogg/.mp3, via ffmpeg.
 
-    Decodes to 16-bit PCM at the file's native rate and channel count, so the
-    samples reach the same meter as a WAV. Raises FileNotFoundError when
+    Float PCM preserves peaks above full scale for the meter. Raises FileNotFoundError when
     ffmpeg (or ffprobe) is not on PATH — callers treat that as "cannot decode
     here" and leave the clip unmeasured — and ValueError when ffmpeg cannot
     decode the file.
@@ -189,16 +188,15 @@ def decode_ffmpeg(path: Path) -> tuple[int, list[list[float]]]:
         raise ValueError(f"ffprobe could not read the audio stream: {probe.stdout.strip()[:200]}") from None
     proc = subprocess.run(
         [ffmpeg, "-v", "error", "-nostdin", "-i", str(path), "-map", "0:a:0",
-         "-f", "s16le", "-ac", str(channels), "-ar", str(rate), "-"],
+         "-f", "f32le", "-ac", str(channels), "-ar", str(rate), "-"],
         capture_output=True)
     if proc.returncode != 0:
         raise ValueError(f"ffmpeg could not decode the file: {proc.stderr.decode('utf-8', 'replace').strip()[:200]}")
-    raw = proc.stdout[:len(proc.stdout) - len(proc.stdout) % (2 * channels)]
-    a = array.array("h", raw)
+    raw = proc.stdout[:len(proc.stdout) - len(proc.stdout) % (4 * channels)]
+    a = array.array("f", raw)
     if sys.byteorder == "big":
         a.byteswap()
-    vals = [v / 32768.0 for v in a]
-    return rate, [vals[c::channels] for c in range(channels)]
+    return rate, [a[c::channels].tolist() for c in range(channels)]
 
 
 # ---------- import settings ----------

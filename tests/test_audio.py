@@ -127,6 +127,16 @@ def test_ogg_mp3_are_measured_by_check_and_policy_applies(tmp_path, fmt):
 
 
 @needs_ffmpeg
+def test_decode_preserves_peaks_above_full_scale(tmp_path):
+    clip = tmp_path / "over.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    "sine=frequency=1000:duration=0.2", "-af", "volume=9",
+                    "-c:a", "libvorbis", str(clip)], check=True)
+    _, channels = audio.decode_ffmpeg(clip)
+    assert max(channels[0]) > 1.05
+
+
+@needs_ffmpeg
 def test_decode_ffmpeg_rejects_garbage(tmp_path):
     bad = tmp_path / "bad.ogg"
     bad.write_bytes(b"not audio at all")
