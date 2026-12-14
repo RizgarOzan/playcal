@@ -1,5 +1,7 @@
 import math
+import shutil
 import struct
+import subprocess
 
 import pytest
 
@@ -79,3 +81,66 @@ def test_godot_import_mono(tmp_path):
     out = audio.check(tmp_path, {"rules": [{"match": "ui/*", "mono": True}]})
     assert [b["problem"] for b in out["problems"]] == ["mono"]
     assert audio.import_settings(c) == {"engine": "godot", "mono": False}
+
+
+# ---------- .ogg / .mp3 (#14) ----------
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
+
+
+def encode(path, fmt):
+    codec = {"ogg": "libvorbis", "mp3": "libmp3lame"}[fmt]
+    out = path.with_suffix(f".{fmt}")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-c:a", codec,
+                    *({"mp3": ["-b:a", "192k"]}.get(fmt, [])), str(out)], check=True)
+    return out
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fmt", ["ogg", "mp3"])
+@pytest.mark.parametrize("db,chans,want", [(-20, 1, -23.01), (-20, 2, -20.0)])
+def test_ogg_mp3_lufs_matches_wav(tmp_path, fmt, db, chans, want):
+    src = wav(tmp_path / "t.wav", [sine(db)] * chans)
+    ref = audio.measure(src)
+    m = audio.measure(encode(src, fmt))
+    assert m["channels"] == chans and m["rate"] == RATE
+    # lossy codecs move the level a little; the meter must agree with the WAV within half a dB.
+    # True peak gets a wider band: Vorbis/MP3 decoding routinely overshoots the original peak
+    # by ~0.5 dB (the codec's own ringing), which is the encoder's doing, not the meter's.
+    assert m["lufs"] == pytest.approx(ref["lufs"], abs=0.5)
+    assert m["lufs"] == pytest.approx(want, abs=0.5)
+    assert m["true_peak"] == pytest.approx(db, abs=1.0) and m["clipped"] == 0
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fmt", ["ogg", "mp3"])
+def test_ogg_mp3_are_measured_by_check_and_policy_applies(tmp_path, fmt):
+    src = wav(tmp_path / "Assets/Music/theme.wav", [sine(-6)] * 2)
+    meta(src, 2, 0)
+    clip = encode(src, fmt)
+    src.unlink()  # only the encoded clip remains, so check() measures it, not the WAV
+    out = audio.check(tmp_path, {"rules": [{"match": "*/Music/*", "lufs": [-30, -20]}]})
+    assert out["clips"] == 1
+    row = out["results"][0]
+    assert row["measure"]["lufs"] is not None and row["measure"]["lufs"] > -20
+    assert [b["problem"] for b in out["problems"]] == ["lufs"]
+
+
+@needs_ffmpeg
+def test_decode_ffmpeg_rejects_garbage(tmp_path):
+    bad = tmp_path / "bad.ogg"
+    bad.write_bytes(b"not audio at all")
+    with pytest.raises(ValueError):
+        audio.measure(bad)
+
+
+def test_no_ffmpeg_leaves_ogg_mp3_unmeasured(tmp_path, monkeypatch):
+    src = wav(tmp_path / "Assets/Music/theme.wav", [sine(-20)] * 2)
+    meta(src, 2, 0)
+    clip = tmp_path / "Assets/Music/theme.ogg"
+    clip.write_bytes(b"OggS" + b"\x00" * 100)  # never decoded: ffmpeg is stubbed out below
+    src.unlink()
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    out = audio.check(tmp_path, audio.DEFAULT_POLICY)
+    assert out["ok"]  # no measure, no problems: same as before this change
+    assert "measure" not in out["results"][0]
