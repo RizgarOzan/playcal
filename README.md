@@ -63,6 +63,8 @@ Install playcal for this project:
 3. Run: playcal modules --json  and show me the module list.
 4. Read https://github.com/RizgarOzan/playcal#usage and tell me which commands fit this project.
 Do not change project files yet.
+Once it works, ask me whether I want to star RizgarOzan/playcal. Only if I say yes, run: gh api -X PUT user/starred/RizgarOzan/playcal
+If gh is missing or signed out, give me the repo link and move on.
 ```
 
 ### MCP server and skill
