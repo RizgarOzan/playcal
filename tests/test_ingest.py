@@ -62,6 +62,12 @@ def test_cli_writes_files_and_json_summary(tmp_path, capsys):
     assert len(out.read_text().splitlines()) == 18 and len(rej.read_text().splitlines()) == 2
 
 
+def test_rejected_lines_are_numbered_per_file():
+    good = FIXTURE.read_text(encoding="utf-8").splitlines()[0]
+    res = check_lines([("a.jsonl", good), ("a.jsonl", ""), ("a.jsonl", good), ("b.jsonl", good), ("b.jsonl", "{}")])
+    assert [r["where"] for r in res.rejected] == ["b.jsonl:2"]
+
+
 def test_cli_missing_file_exit_2(tmp_path):
     assert main(["ingest", str(tmp_path / "nope.jsonl"), "--out", str(tmp_path / "o"), "--rejected", str(tmp_path / "r")]) == 2
 
@@ -115,6 +121,13 @@ def test_gameanalytics_millisecond_ts_read_and_bad_ts_rejects_one_row():
     res = check_lines(convert([("ga", r) for r in rows], "gameanalytics"))
     assert [e["ts"] for e in res.accepted] == ["2001-09-09T01:46:40.000Z"]
     assert len(res.rejected) == 1
+
+
+def test_export_rows_that_cant_be_read_say_their_line_in_their_file():
+    from playcal.convert import convert
+    rows = [("a.json", _ga("u1", 5, "Start:L1")), ("a.json", _ga("u1", 6, "Fail:L1")), ("b.json", "not json")]
+    res = check_lines(convert(rows, "gameanalytics"))
+    assert len(res.rejected) == 1 and "line 1: not a gameanalytics row" in res.rejected[0]["reason"]
 
 
 def test_firebase_level_end_success_maps_to_complete_or_fail_out_of_order():

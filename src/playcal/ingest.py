@@ -58,7 +58,9 @@ class Result:
 
 def check_lines(lines: Iterable[tuple[str, str]]) -> Result:
     res = Result()
-    for n, (source, line) in enumerate(lines, 1):
+    numbers: dict[str, int] = {}  # line numbers count per file, not across all inputs
+    for source, line in lines:
+        n = numbers[source] = numbers.get(source, 0) + 1
         if not line.strip():
             continue
         where = f"{source}:{n}"

@@ -95,7 +95,9 @@ def convert(lines: Iterable[tuple[str, str]], fmt: str, game: str | None = None,
     a JSON error marker so ingest rejects them with the reason; rows that aren't level events are dropped."""
     parse = {"gameanalytics": _gameanalytics, "firebase": _firebase}[fmt]
     events, bad = [], []
+    numbers: dict[str, int] = {}  # line numbers in messages count per file
     for n, (source, line) in enumerate(lines, 1):
+        line_no = numbers[source] = numbers.get(source, 0) + 1
         if not line.strip():
             continue
         try:
@@ -108,7 +110,7 @@ def convert(lines: Iterable[tuple[str, str]], fmt: str, game: str | None = None,
         if out == _SKIP:
             continue
         if isinstance(out, str):
-            bad.append((source, json.dumps({"__decode_error__": f"line {n}: {out}"})))
+            bad.append((source, json.dumps({"__decode_error__": f"line {line_no}: {out}"})))
         else:
             events.append((out["ts"], n, source, out))
     yield from bad
