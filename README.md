@@ -8,7 +8,7 @@
 - Settle-aware edit/check loop: `loop`, `query`, `snap`, `observe`, `replay`
 - Gates: perf/memory `baseline`, `visual` screenshot diffs, `tests`
 - `calibrate`: predicts human pass rates from bot runs, with intervals
-- Status: pre-alpha (v0.1.0). License: Apache-2.0
+- Status: pre-alpha ([v0.2.2](https://github.com/RizgarOzan/playcal/releases/tag/v0.2.2)). License: Apache-2.0
 - Links: [PyPI](https://pypi.org/project/playcal/), [Usage](#usage), [Roadmap](#roadmap), [llms.txt](llms.txt)
 
 [![test](https://github.com/RizgarOzan/playcal/actions/workflows/test.yml/badge.svg)](https://github.com/RizgarOzan/playcal/actions/workflows/test.yml)
@@ -23,7 +23,7 @@ Unity first, built on top of Unity's official CLI. Godot works too (headless, th
 
 *AI agents: read [llms.txt](llms.txt) first.*
 
-> **Status: pre-alpha (v0.1.0).** Today the event schema, `ingest`, `report`, `calibrate`, `logs`, `loop`, `query`, `snap`, `observe`, `replay`, `baseline` (perf and memory), `visual`, `tests`, `affected`, `lock`, `meta`, `checkpoint`, `doctor`, the MCP server and the Unity SDK work; `loop`, `query`, `snap`, `observe`, `replay` and the SDK frame recorder were checked on a live Unity 6000.3 Editor. Everything below marked *planned* isn't built yet. I'd rather show a short honest list than a long fake one. Progress is tracked in the [roadmap](#roadmap).
+> **Status: pre-alpha (v0.2.2, released 2026-11-08).** Today the event schema, `ingest`, `report`, `calibrate`, `logs`, `loop`, `query`, `snap`, `observe`, `replay`, `baseline` (perf and memory), `visual`, `tests`, `affected`, `lock`, `meta`, `checkpoint`, `doctor`, the MCP server and the Unity SDK work; `loop`, `query`, `snap`, `observe`, `replay` and the SDK frame recorder were checked on a live Unity 6000.3 Editor. Everything below marked *planned* isn't built yet. I'd rather show a short honest list than a long fake one. Progress is tracked in the [roadmap](#roadmap).
 
 ![A script spawns coins from a null prefab: playcal observe runs the game, reports the exception with file and line and exits 1; after the fix it exits 0](docs/demo.gif)
 
