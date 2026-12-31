@@ -123,11 +123,16 @@ def test_gameanalytics_millisecond_ts_read_and_bad_ts_rejects_one_row():
     assert len(res.rejected) == 1
 
 
-def test_export_rows_that_cant_be_read_say_their_line_in_their_file():
+def test_rejected_export_rows_say_their_line_in_their_file():
     from playcal.convert import convert
-    rows = [("a.json", _ga("u1", 5, "Start:L1")), ("a.json", _ga("u1", 6, "Fail:L1")), ("b.json", "not json")]
+    menu = json.dumps({"data": {"category": "design"}})  # no level event: dropped, but it is still a line of the file
+    rows = [("a.json", _ga("u1", 5, "Start:L1")), ("a.json", _ga("u1", 6, "Fail:L1")),
+            ("b.json", _ga("u1", 9, "Start:L1")), ("b.json", "not json"), ("b.json", menu),
+            ("b.json", _ga("u1", 8, "Fail:" + "x" * 500))]
     res = check_lines(convert(rows, "gameanalytics"))
-    assert len(res.rejected) == 1 and "line 1: not a gameanalytics row" in res.rejected[0]["reason"]
+    assert len(res.accepted) == 3
+    assert [r["where"] for r in res.rejected] == ["b.json:2", "b.json:4"]
+    assert "line 2: not a gameanalytics row" in res.rejected[0]["reason"]
 
 
 def test_firebase_level_end_success_maps_to_complete_or_fail_out_of_order():

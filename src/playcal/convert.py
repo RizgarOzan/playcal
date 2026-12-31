@@ -90,9 +90,10 @@ def _firebase(row: dict, game: str | None, version: str | None) -> dict | str:
 
 
 def convert(lines: Iterable[tuple[str, str]], fmt: str, game: str | None = None,
-            version: str | None = None) -> Iterator[tuple[str, str]]:
-    """(source, export line) in, (source, event-v0 JSON line) out. Lines that can't be read come out as
-    a JSON error marker so ingest rejects them with the reason; rows that aren't level events are dropped."""
+            version: str | None = None) -> Iterator[tuple[str, str, int]]:
+    """(source, export line) in, (source, event-v0 JSON line, line number in the source) out. Lines
+    that can't be read come out as a JSON error marker so ingest rejects them with the reason; rows
+    that aren't level events are dropped."""
     parse = {"gameanalytics": _gameanalytics, "firebase": _firebase}[fmt]
     events, bad = [], []
     numbers: dict[str, int] = {}  # line numbers in messages count per file
@@ -110,12 +111,12 @@ def convert(lines: Iterable[tuple[str, str]], fmt: str, game: str | None = None,
         if out == _SKIP:
             continue
         if isinstance(out, str):
-            bad.append((source, json.dumps({"__decode_error__": f"line {line_no}: {out}"})))
+            bad.append((source, json.dumps({"__decode_error__": f"line {line_no}: {out}"}), line_no))
         else:
-            events.append((out["ts"], n, source, out))
+            events.append((out["ts"], n, source, out, line_no))
     yield from bad
     starts: dict[tuple, int] = {}
-    for _, _, source, e in sorted(events, key=lambda t: (t[0], t[1])):
+    for _, _, source, e, line_no in sorted(events, key=lambda t: (t[0], t[1])):
         key = (e["user"], e["game_version"], e["level"])
         if e["type"] == "level_start":
             starts[key] = starts.get(key, 0) + 1
@@ -125,4 +126,4 @@ def convert(lines: Iterable[tuple[str, str]], fmt: str, game: str | None = None,
               "attempt": int(attempt)}
         if "props" in e:
             ev["props"] = e["props"]
-        yield source, json.dumps(ev, ensure_ascii=False)
+        yield source, json.dumps(ev, ensure_ascii=False), line_no
