@@ -56,9 +56,12 @@ class Result:
     rejected: list[dict] = field(default_factory=list)
 
 
-def check_lines(lines: Iterable[tuple[str, str]]) -> Result:
+def check_lines(lines: Iterable[tuple[str, str] | tuple[str, str, int]]) -> Result:
+    """Lines come as (source, line), or as (source, line, line number) when they are not in file order."""
     res = Result()
-    for n, (source, line) in enumerate(lines, 1):
+    numbers: dict[str, int] = {}  # line numbers count per file, not across all inputs
+    for source, line, *at in lines:
+        n = numbers[source] = at[0] if at else numbers.get(source, 0) + 1
         if not line.strip():
             continue
         where = f"{source}:{n}"
@@ -79,7 +82,7 @@ def check_lines(lines: Iterable[tuple[str, str]]) -> Result:
     return res
 
 
-def _read_inputs(args: argparse.Namespace) -> Iterator[tuple[str, str]]:
+def _read_inputs(args: argparse.Namespace) -> Iterator[tuple[str, str] | tuple[str, str, int]]:
     fmt = getattr(args, "source_format", None)
     if fmt:
         yield from convert(_raw_lines(args), fmt, args.game, args.game_version)
