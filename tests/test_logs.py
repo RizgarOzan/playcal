@@ -58,3 +58,24 @@ def test_logcat_prefix_is_stripped_and_other_apps_are_ignored():
 def test_editor_log_lines_are_not_touched_by_delogcat():
     lines = SAMPLE.read_text(encoding="utf-8").splitlines()
     assert logs.delogcat(lines) == lines
+
+
+def test_ios_device_log_keeps_unity_errors_and_original_lines():
+    lines = SAMPLE.with_name("ios_sample.log").read_text(encoding="utf-8").splitlines()
+    out = logs.summarize(lines)
+    assert out["lines_read"] == 10 and out["error_total"] == 2
+    assert [(e["code"], e["first_line"], e["file"], e["line"]) for e in out["errors"]] == [
+        ("NullReferenceException", 2, "Assets/Player.cs", 21),
+        ("IndexOutOfRangeException", 7, "Assets/Menu.cs", 12),
+    ]
+
+
+def test_xcode_console_filters_by_process_and_preserves_plain_frames():
+    lines = [
+        "2026-05-06 09:00:00.001 OtherApp[321:42] InvalidOperationException: not Unity",
+        "2026-05-06 09:00:00.002 Unity-iPhone[654:12] NullReferenceException: missing",
+        "Player.Update () (at Assets/Player.cs:21)",
+    ]
+    out = logs.summarize(lines)
+    assert out["error_total"] == 1
+    assert out["first_cause"]["first_line"] == 2 and out["first_cause"]["line"] == 21

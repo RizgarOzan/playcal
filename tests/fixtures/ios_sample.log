@@ -1,0 +1,10 @@
+May  6 09:00:00 TestPhone Unity[321] <Notice>: Loading level
+May  6 09:00:01 TestPhone Unity[321] <Error>: NullReferenceException: Missing player
+May  6 09:00:01 TestPhone Unity[321] <Error>: UnityEngine.Transform.get_position () (at Runtime/Transform.cs:14)
+May  6 09:00:01 TestPhone Unity[321] <Error>: Player.Update () (at Assets/Player.cs:21)
+May  6 09:00:01 TestPhone OtherApp[654] <Error>: InvalidOperationException: Unrelated
+May  6 09:00:02.000001 Unity(UnityFramework)[321] <Notice>: Loading menu
+May  6 09:00:03.000001 Unity(UnityFramework)[321] <Error>: IndexOutOfRangeException: Missing slot
+May  6 09:00:03.000002 Unity(UnityFramework)[321] <Error>: Menu.Draw () (at Assets/Menu.cs:12)
+May  6 09:00:04.000001 Unity(UnityFramework)[321] <Info>: Menu closed
+May  6 09:00:05.000001 Unity(UnityFramework)[321] <Info>: Frame complete
