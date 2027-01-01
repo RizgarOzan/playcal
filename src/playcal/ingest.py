@@ -91,11 +91,13 @@ def _read_inputs(args: argparse.Namespace) -> Iterator[tuple[str, str] | tuple[s
 
 
 def _raw_lines(args: argparse.Namespace) -> Iterator[tuple[str, str]]:
+    multiple_paste = args.paste and len(args.files) > 1
     for path in args.files:
         text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
         name = "stdin" if path == "-" else path
         if args.paste:
-            yield from decode_paste(text)
+            for source, line in decode_paste(text):
+                yield (f"{name}:{source}" if multiple_paste else source), line
         else:
             for line in text.splitlines():
                 yield name, line
