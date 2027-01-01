@@ -161,3 +161,20 @@ def test_ingest_from_cli_feeds_report(tmp_path, capsys):
     assert all(json.loads(l)["game_version"] == "2.0" for l in out.read_text(encoding="utf-8").splitlines())
     assert main(["report", str(out), "--json"]) == 0
     assert "L1" in capsys.readouterr().out
+
+
+def test_paste_multiple_files_keep_distinct_source_locations(tmp_path, capsys):
+    a, b = tmp_path / "a.txt", tmp_path / "b.txt"
+    for p in (a, b):
+        p.write_text(encode_paste([{}]), encoding="utf-8")
+    out, rej = tmp_path / "accepted.jsonl", tmp_path / "rejected.jsonl"
+    assert main(["ingest", str(a), str(b), "--paste", "--out", str(out), "--rejected", str(rej), "--json"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert (summary["accepted"], summary["rejected"]) == (0, 2)
+    rejected = [json.loads(line) for line in rej.read_text(encoding="utf-8").splitlines()]
+    assert [r["where"] for r in rejected] == [f"{a}:paste#1:1", f"{b}:paste#1:1"]
+
+    # Single-input --paste preserves the existing paste#1:1 label.
+    assert main(["ingest", str(a), "--paste", "--out", str(out), "--rejected", str(rej), "--json"]) == 0
+    single_rej = [json.loads(line) for line in rej.read_text(encoding="utf-8").splitlines()]
+    assert [r["where"] for r in single_rej] == ["paste#1:1"]
