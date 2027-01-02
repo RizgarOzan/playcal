@@ -19,6 +19,14 @@ EXCEPTION = re.compile(r"^(?P<type>[A-Za-z_][\w.]*(?:Exception|Error)): ?(?P<msg
 AT = re.compile(r"\(at (?P<file>[^:)]+(?::[^:)]+)?):(?P<line>\d+)\)")
 LOG_ERROR = re.compile(r"^UnityEngine\.Debug:Log(?:Error|Exception)")
 LOGCAT = re.compile(r"^\d\d-\d\d \d\d:\d\d:\d\d\.\d+ +\d+ +\d+ [VDIWEF] (?P<tag>\S+) *: ?(?P<msg>.*)$")
+IOS_SYSLOG = re.compile(
+    r"^[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d(?:\.\d+)? (?:[^\s\[]+ )?"
+    r"(?P<process>[^\s(\[]+)(?:\([^)]+\))?\[\d+\] *(?:<\w+>)?: ?(?P<msg>.*)$"
+)
+XCODE = re.compile(
+    r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+(?:[+-]\d{4})? "
+    r"(?P<process>[^\[]+)\[\d+:[\da-fA-F]+\] (?P<msg>.*)$"
+)
 
 
 def default_log() -> Path:
@@ -40,8 +48,18 @@ def delogcat(lines: list[str]) -> list[str]:
     return out
 
 
+def deios(lines: list[str]) -> list[str]:
+    """Strip plain idevicesyslog and Xcode prefixes. Keep a slot for each other process
+    so first_line still refers to the original dump."""
+    out = []
+    for raw in lines:
+        m = IOS_SYSLOG.match(raw) or XCODE.match(raw)
+        out.append(raw if not m else m["msg"] if m["process"] in ("Unity", "Unity-iPhone") else "")
+    return out
+
+
 def summarize(lines: list[str], limit: int = 20) -> dict:
-    lines = delogcat(lines)
+    lines = deios(delogcat(lines))
     found: dict[tuple, dict] = {}
     order: list[tuple] = []
     warnings: dict[tuple, int] = {}

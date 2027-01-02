@@ -186,6 +186,8 @@ cat Player.log | playcal logs -
 adb logcat -d | playcal logs -             # Android: only the Unity tag is read
 ```
 
+For iOS, run `playcal logs ios.log --json` on a saved plain-text idevicesyslog or Xcode console log. Only entries labeled `Unity` or `Unity-iPhone` are kept from these formats. Custom executable names are not recognized. This was tested with synthetic logs, without a device.
+
 Exit code 1 means it found errors. In CI it reads a batch-mode build log the same way, so the job fails on the first cause instead of a wall of fallout:
 
 ```yaml
