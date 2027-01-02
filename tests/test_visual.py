@@ -14,7 +14,7 @@ ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
          (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
 
 
-def encode(path, w, h, rows, ctype, bpp, depth=8, interlace=0):
+def encode(path, w, h, rows, ctype, bpp, depth=8, interlace=0, trailing=b""):
     """Test-side PNG writer that uses every filter type, to exercise the reader's unfiltering."""
     chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b))
 
@@ -47,7 +47,7 @@ def encode(path, w, h, rows, ctype, bpp, depth=8, interlace=0):
             raw += bytes([(py + pass_index) % 5]) + filtered(row, prev, (py + pass_index) % 5)
             prev = row
     path.write_bytes(SIG + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, interlace))
-                     + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b""))
+                     + chunk(b"IDAT", zlib.compress(bytes(raw) + trailing)) + chunk(b"IEND", b""))
 
 
 def expected_rgba(rows, ctype, depth, w):
@@ -121,6 +121,12 @@ def test_short_interlaced_data_is_refused(tmp_path):
     encode(tmp_path / "short.png", 8, 8, [bytes(32)] * 7 + [b""], 6, 4, interlace=1)
     with pytest.raises(PngError, match="image data too short"):
         read_png(tmp_path / "short.png")
+
+
+def test_trailing_interlaced_data_is_refused(tmp_path):
+    encode(tmp_path / "long.png", 8, 8, [bytes(32)] * 8, 6, 4, interlace=1, trailing=b"\0")
+    with pytest.raises(PngError, match="image data too long"):
+        read_png(tmp_path / "long.png")
 
 
 def test_diff_counts_only_pixels_over_tolerance():

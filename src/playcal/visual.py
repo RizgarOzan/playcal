@@ -70,6 +70,8 @@ def read_png(path: Path) -> tuple[int, int, list[bytes]]:
                 row = full[y0 + py * dy]
                 for byte in range(bpp):
                     row[x0 * bpp + byte::dx * bpp] = cur[byte::bpp]
+        if pos != len(raw):
+            raise PngError(f"{path}: image data too long")
         rows = [_rgba(bytes(row[0::2] if depth == 16 else row), ctype, w) for row in full]
         return w, h, rows
 
