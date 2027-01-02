@@ -8,6 +8,7 @@
 - `ingest --from gameanalytics|firebase` reads a GameAnalytics raw export or a GA4/Firebase BigQuery export and turns its level events into playcal events, with attempts counted from the starts and ids hashed. Written against the public field docs; not yet tried on a real export.
 - `calibrate --prereg FILE`: thresholds written before looking at the data (`min_levels`, `spearman_min`, `mae_max`, `beat_baseline`). A miss exits 1.
 - Works with Unity CLI 1.0 and Pipeline 1.0.1, which print `unity command` results without the old `{success, data}` envelope and send command errors to stderr only. Before this, every command read as failed on the new CLI. Both shapes are read now.
+- `playcal visual` reads Adam7 interlaced PNGs.
 
 ## 0.2.2 (2026-11-08)
 

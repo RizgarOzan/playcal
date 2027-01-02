@@ -1,6 +1,6 @@
 """playcal visual: a screenshot gate. Save a PNG as the baseline, then check later shots against it
 with a per-pixel tolerance, so antialiasing noise passes and a missing sprite fails. On a fail it
-writes a diff PNG with the changed pixels in red. Standard library only (8- and 16-bit PNGs, no interlace).
+writes a diff PNG with the changed pixels in red. Standard library only (8- and 16-bit PNGs, plain or Adam7 interlaced).
 """
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from .registry import Module
 SIG = b"\x89PNG\r\n\x1a\n"
 CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}  # grey, RGB, grey+alpha, RGBA
 DIM = bytes(v // 3 + 170 for v in range(256))  # unchanged pixels in the diff image: pale copy of the new shot
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+         (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
 
 
 class PngError(ValueError):
@@ -43,36 +45,67 @@ def read_png(path: Path) -> tuple[int, int, list[bytes]]:
     if not ihdr:
         raise PngError(f"{path}: no IHDR")
     w, h, depth, ctype, _, _, interlace = ihdr
-    if depth not in (8, 16) or ctype not in CHANNELS or interlace:
-        raise PngError(f"{path}: only 8- or 16-bit grey/RGB/RGBA PNGs without interlace (got depth {depth}, type {ctype})")
+    if depth not in (8, 16) or ctype not in CHANNELS:
+        raise PngError(f"{path}: only 8- or 16-bit grey/RGB/RGBA PNGs (got depth {depth}, type {ctype})")
+    if interlace not in (0, 1):
+        raise PngError(f"{path}: bad interlace method {interlace}")
     bpp = CHANNELS[ctype] * (depth // 8)
     raw = zlib.decompress(b"".join(idat))
     stride = w * bpp
+    if interlace:
+        full, pos = [bytearray(stride) for _ in range(h)], 0
+        for pass_number, (x0, y0, dx, dy) in enumerate(ADAM7, 1):
+            pw = 0 if w <= x0 else (w - x0 + dx - 1) // dx
+            ph = 0 if h <= y0 else (h - y0 + dy - 1) // dy
+            if not pw or not ph:
+                continue
+            pass_stride, prev = pw * bpp, bytearray(pw * bpp)
+            for py in range(ph):
+                if len(raw) < pos + 1 + pass_stride:
+                    raise PngError(f"{path}: image data too short")
+                f, cur = raw[pos], bytearray(raw[pos + 1:pos + 1 + pass_stride])
+                pos += pass_stride + 1
+                cur = _unfilter(f, cur, prev, bpp, pass_stride, f"row {py} of pass {pass_number} in {path}")
+                prev = cur
+                row = full[y0 + py * dy]
+                for byte in range(bpp):
+                    row[x0 * bpp + byte::dx * bpp] = cur[byte::bpp]
+        if pos != len(raw):
+            raise PngError(f"{path}: image data too long")
+        rows = [_rgba(bytes(row[0::2] if depth == 16 else row), ctype, w) for row in full]
+        return w, h, rows
+
     rows, prev = [], bytearray(stride)
     for y in range(h):
         f = raw[y * (stride + 1)]
         cur = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        if f == 1:
-            for i in range(bpp, stride):
-                cur[i] = (cur[i] + cur[i - bpp]) & 255
-        elif f == 2:
-            cur = bytearray((a + b) & 255 for a, b in zip(cur, prev))
-        elif f == 3:
-            for i in range(stride):
-                cur[i] = (cur[i] + ((cur[i - bpp] if i >= bpp else 0) + prev[i]) // 2) & 255
-        elif f == 4:
-            for i in range(stride):
-                a = cur[i - bpp] if i >= bpp else 0
-                b, c = prev[i], (prev[i - bpp] if i >= bpp else 0)
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                cur[i] = (cur[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        elif f != 0:
-            raise PngError(f"{path}: bad filter {f} on row {y}")
+        cur = _unfilter(f, cur, prev, bpp, stride, f"row {y} in {path}")
         prev = cur
         # 16-bit samples are compared at 8 bits: the high byte of each sample is kept.
         rows.append(_rgba(bytes(cur[0::2] if depth == 16 else cur), ctype, w))
     return w, h, rows
+
+
+def _unfilter(f: int, cur: bytearray, prev: bytearray, bpp: int, stride: int, where: str) -> bytearray:
+    """Undoes PNG filter `f` on one row of `stride` bytes, given the row above it."""
+    if f == 1:
+        for i in range(bpp, stride):
+            cur[i] = (cur[i] + cur[i - bpp]) & 255
+    elif f == 2:
+        cur = bytearray((a + b) & 255 for a, b in zip(cur, prev))
+    elif f == 3:
+        for i in range(stride):
+            cur[i] = (cur[i] + ((cur[i - bpp] if i >= bpp else 0) + prev[i]) // 2) & 255
+    elif f == 4:
+        for i in range(stride):
+            a = cur[i - bpp] if i >= bpp else 0
+            b, c = prev[i], (prev[i - bpp] if i >= bpp else 0)
+            p = a + b - c
+            pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+            cur[i] = (cur[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+    elif f != 0:
+        raise PngError(f"bad filter {f} on {where}")
+    return cur
 
 
 def _rgba(row: bytes, ctype: int, w: int) -> bytes:
